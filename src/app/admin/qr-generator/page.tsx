@@ -6,6 +6,7 @@ import Link from 'next/link';
 import JSZip from 'jszip';
 import qrcode from 'qrcode-generator';
 import { recordPrintedTagsAction } from '@/app/admin/actions';
+import { SITE_URL } from '@/lib/site';
 
 interface BatchItem {
   id: string;
@@ -303,7 +304,7 @@ export default function AdminQrGeneratorPage() {
 
   const [fromNo, setFromNo] = useState<number>(1);
   const [toNo, setToNo] = useState<number>(12);
-  const [urlPattern, setUrlPattern] = useState<string>('http://localhost:3000/tag/{id}');
+  const [urlPattern, setUrlPattern] = useState<string>(`${SITE_URL}/tag/{id}`);
   const [showId, setShowId] = useState<boolean>(true);
 
   const [err, setErr] = useState<string | null>(null);

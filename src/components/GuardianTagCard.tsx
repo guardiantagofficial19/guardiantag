@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import QRCode from 'qrcode';
+import { SITE_URL } from '@/lib/site';
 
 interface GuardianTagCardProps {
   qrId?: string;
@@ -19,7 +20,7 @@ export default function GuardianTagCard({
   subtext = 'SCAN TO CONNECT',
 }: GuardianTagCardProps) {
   const [qrSvg, setQrSvg] = useState<string>('');
-  const scanUrl = `http://localhost:3000/tag/${qrId}`;
+  const scanUrl = `${SITE_URL}/tag/${qrId}`;
 
   useEffect(() => {
     QRCode.toString(scanUrl, {
