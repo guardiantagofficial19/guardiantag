@@ -1,5 +1,5 @@
 /** Public base URL of the site (no trailing slash). Set NEXT_PUBLIC_SITE_URL when the domain changes. */
-export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? 'https://guardiantag-opal.vercel.app').replace(/\/+$/, '');
+export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? 'https://guardiantag.vercel.app').replace(/\/+$/, '');
 
 export const SITE_NAME = 'GuardianTag';
 export const SITE_TITLE = 'GuardianTag | Emergency QR Safety Tags for Bikers';
