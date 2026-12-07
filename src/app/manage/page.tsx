@@ -8,7 +8,7 @@ import Footer from '@/components/Footer';
 import Button from '@/components/ui/Button';
 import HardwareCard from '@/components/ui/HardwareCard';
 import Badge from '@/components/ui/Badge';
-import { 
+import { PhoneCall, 
   Lock, User, HeartHandshake, Save, CheckCircle2, AlertTriangle, 
   ShieldCheck, ArrowRight, Eye, EyeOff, LogOut, KeyRound, 
   Download, Smartphone, RefreshCw, CheckCircle, ExternalLink
@@ -32,6 +32,7 @@ function ManageFlow() {
   const [isOtpRequested, setIsOtpRequested] = useState(false);
   const [isSendingOtp, setIsSendingOtp] = useState(false);
   const [resendTimer, setResendTimer] = useState(0);
+  const [otpNotice, setOtpNotice] = useState('');
 
   // Form Details (Loaded post-auth)
   const [ownerName, setOwnerName] = useState('');
@@ -66,7 +67,7 @@ function ManageFlow() {
   }, [resendTimer]);
 
   // Handle Request OTP for Login
-  const handleRequestLoginOtp = async () => {
+  const handleRequestLoginOtp = async (channel: 'sms' | 'call' = 'sms') => {
     const cleanId = qrId.trim().toUpperCase();
     if (!cleanId) {
       setError('Please enter your QR Tag ID first.');
@@ -81,17 +82,18 @@ function ManageFlow() {
       const res = await fetch('/api/owner/send-otp', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ qrId: cleanId }),
+        body: JSON.stringify({ qrId: cleanId, channel }),
       });
 
       const data = await res.json();
       setIsSendingOtp(false);
 
       if (!res.ok || !data.success) {
-        setError(data.error || 'Failed to send login OTP via Twilio SMS.');
+        setError(data.error || 'We could not send your code. Please try again.');
         return;
       }
 
+      setOtpNotice(data.message || '');
       setIsOtpRequested(true);
       setResendTimer(30);
     } catch {
@@ -144,7 +146,7 @@ function ManageFlow() {
           setLockoutMinutes(data.remainingMinutes || 5);
           setError(data.error);
         } else {
-          setError(data.error || 'Authentication failed. Please check credentials or try fallback OTP 123456.');
+          setError(data.error || 'Login failed. Please check your details and try again.');
         }
         return;
       }
@@ -300,7 +302,7 @@ function ManageFlow() {
           </h1>
 
           <p className="text-neutral-400 text-xs sm:text-sm font-normal max-w-md mx-auto">
-            Log in via 4-Digit Security PIN or Twilio Mobile SMS OTP to manage contacts, medical info &amp; security settings.
+            Log in with your 4-digit PIN, or a code sent to your mobile, to manage contacts, medical info &amp; security settings.
           </p>
         </div>
 
@@ -368,7 +370,7 @@ function ManageFlow() {
                     }`}
                   >
                     <Smartphone className="w-3.5 h-3.5" />
-                    <span>02. Twilio Mobile OTP</span>
+                    <span>02. Code to My Mobile</span>
                   </button>
                 </div>
 
@@ -385,9 +387,6 @@ function ManageFlow() {
                     className="w-full bg-black border border-white/20 rounded-xl px-4 py-3 text-white font-mono font-bold text-base tracking-wider focus:outline-none focus:border-white uppercase"
                     required
                   />
-                  <p className="text-[10px] text-neutral-500 font-mono">
-                    Active test tag: <strong className="text-white font-bold">GTB0002</strong> (Default PIN: <strong className="text-white font-bold">1234</strong>)
-                  </p>
                 </div>
 
                 {/* MODE A: 4-DIGIT PIN LOGIN */}
@@ -423,28 +422,25 @@ function ManageFlow() {
                     {!isOtpRequested ? (
                       <div className="p-4 rounded-xl bg-white/5 border border-white/15 space-y-3">
                         <p className="text-xs text-neutral-300 font-mono leading-relaxed">
-                          Enter your QR Tag ID above and click below to send a 6-digit verification SMS code via Twilio to your registered mobile number.
+                          Enter your QR Tag ID above and we&apos;ll send a 6-digit code to your registered mobile number.
                         </p>
                         <Button
                           type="button"
-                          onClick={handleRequestLoginOtp}
+                          onClick={() => handleRequestLoginOtp()}
                           disabled={isSendingOtp || !qrId.trim()}
                           fullWidth
                           variant="secondary"
                           icon={<Smartphone className="w-4 h-4" />}
                         >
-                          {isSendingOtp ? 'Dispatching Twilio SMS...' : 'Send SMS OTP to Registered Mobile'}
+                          {isSendingOtp ? 'Sending code...' : 'Send Code to My Mobile'}
                         </Button>
                       </div>
                     ) : (
                       <div className="space-y-3 bg-white/5 p-4 rounded-2xl border border-white/15">
                         <div className="flex items-center justify-between">
                           <label className="block text-xs font-mono font-bold text-neutral-300">
-                            ENTER 6-DIGIT TWILIO OTP CODE *
+                            ENTER YOUR 6-DIGIT CODE *
                           </label>
-                          <span className="text-[10px] text-emerald-400 font-mono font-bold">
-                            SMS Dispatched
-                          </span>
                         </div>
                         <div className="relative">
                           <input
@@ -458,19 +454,26 @@ function ManageFlow() {
                             autoFocus
                           />
                         </div>
+                        <p role="status" className="text-xs text-neutral-300 leading-relaxed">{otpNotice}</p>
                         <div className="flex items-center justify-between text-xs font-mono pt-1">
                           <button
                             type="button"
-                            onClick={handleRequestLoginOtp}
+                            onClick={() => handleRequestLoginOtp()}
                             disabled={resendTimer > 0 || isSendingOtp}
                             className="text-neutral-400 hover:text-white disabled:opacity-50 flex items-center gap-1.5 underline cursor-pointer"
                           >
                             <RefreshCw className={`w-3.5 h-3.5 ${isSendingOtp ? 'animate-spin' : ''}`} />
                             <span>{resendTimer > 0 ? `Resend Code in ${resendTimer}s` : 'Resend OTP Code'}</span>
                           </button>
-                          <span className="text-[10px] text-neutral-400">
-                            Fallback code: <strong className="text-white">123456</strong>
-                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleRequestLoginOtp('call')}
+                            disabled={resendTimer > 0 || isSendingOtp}
+                            className="text-white font-semibold disabled:opacity-50 flex items-center gap-1.5 underline cursor-pointer"
+                          >
+                            <PhoneCall className="w-3.5 h-3.5" />
+                            Call me with the code
+                          </button>
                         </div>
                       </div>
                     )}

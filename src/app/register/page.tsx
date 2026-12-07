@@ -9,7 +9,7 @@ import Footer from '@/components/Footer';
 import Button from '@/components/ui/Button';
 import HardwareCard from '@/components/ui/HardwareCard';
 import Badge from '@/components/ui/Badge';
-import { 
+import { PhoneCall, 
   QrCode, CheckCircle2, Lock, User, HeartHandshake, AlertCircle, 
   ArrowRight, ShieldCheck, Eye, EyeOff, Check, AlertTriangle, 
   RefreshCw, Smartphone, KeyRound, CheckCircle
@@ -77,6 +77,7 @@ function RegisterFlow() {
   const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
   const [isPhoneVerified, setIsPhoneVerified] = useState(false);
   const [resendTimer, setResendTimer] = useState(0);
+  const [otpNotice, setOtpNotice] = useState('');
 
   // 4-Digit Security PIN
   const [pin, setPin] = useState('');
@@ -139,23 +140,24 @@ function RegisterFlow() {
   };
 
   // Helper to send/resend OTP via Twilio
-  const triggerSendOtp = async (phoneToUse: string) => {
+  const triggerSendOtp = async (phoneToUse: string, channel: 'sms' | 'call' = 'sms') => {
     setIsSendingOtp(true);
     setError(null);
     try {
       const res = await fetch('/api/owner/send-otp', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone: phoneToUse }),
+        body: JSON.stringify({ phone: phoneToUse, channel }),
       });
       const data = await res.json();
       setIsSendingOtp(false);
 
       if (!res.ok || !data.success) {
-        setError(data.error || 'Failed to dispatch Twilio OTP SMS.');
+        setError(data.error || 'We could not send your code. Please try again.');
         return false;
       }
 
+      setOtpNotice(data.message || '');
       setResendTimer(30); // 30s countdown
       return true;
     } catch {
@@ -214,7 +216,7 @@ function RegisterFlow() {
       setIsVerifyingOtp(false);
 
       if (!res.ok || !data.success) {
-        setError(data.error || 'Incorrect OTP code. Try fallback code 123456.');
+        setError(data.error || 'Incorrect code. Please try again.');
         return;
       }
 
@@ -319,7 +321,7 @@ function RegisterFlow() {
           </h1>
 
           <p className="text-neutral-400 text-xs sm:text-sm font-normal max-w-md mx-auto">
-            Server-validated activation with Twilio mobile line OTP verification &amp; salted security PIN.
+            Enter your tag ID, verify your mobile number and choose a PIN. It takes about two minutes.
           </p>
         </div>
 
@@ -629,7 +631,7 @@ function RegisterFlow() {
                   disabled={isSendingOtp}
                   icon={<Smartphone className="w-4 h-4" />}
                 >
-                  {isSendingOtp ? 'Sending Twilio OTP...' : 'Send OTP & Verify Mobile'}
+                  {isSendingOtp ? 'Sending code...' : 'Send Code & Verify Mobile'}
                 </Button>
               </div>
             </form>
@@ -642,10 +644,10 @@ function RegisterFlow() {
                 <div className="border-b border-white/15 pb-2">
                   <h3 className="text-xs font-mono font-bold text-white uppercase tracking-wider flex items-center gap-2">
                     <Smartphone className="w-4 h-4 text-white" />
-                    Verify Owner Mobile Number via Twilio OTP
+                    Verify your mobile number
                   </h3>
                   <p className="text-[11px] text-neutral-400 mt-1">
-                    A 6-digit SMS verification code has been dispatched to <strong className="text-white font-mono">{ownerPhone}</strong>.
+                    <span role="status">{otpNotice}</span>
                   </p>
                 </div>
 
@@ -657,7 +659,7 @@ function RegisterFlow() {
 
                   <div>
                     <label className="block text-neutral-300 font-bold mb-1.5 uppercase tracking-wider text-[11px]">
-                      ENTER 6-DIGIT TWILIO OTP CODE *
+                      ENTER YOUR 6-DIGIT CODE *
                     </label>
                     <div className="relative">
                       <input
@@ -672,11 +674,18 @@ function RegisterFlow() {
                       />
                       <KeyRound className="w-5 h-5 text-neutral-500 absolute right-4 top-4" />
                     </div>
-                    <p className="text-[10px] text-neutral-400 mt-1.5">
-                      💡 Tip: For testing or development ease, fallback code <strong className="text-white">123456</strong> is also accepted.
-                    </p>
                   </div>
                 </div>
+
+                <button
+                  type="button"
+                  onClick={() => triggerSendOtp(ownerPhone, 'call')}
+                  disabled={resendTimer > 0 || isSendingOtp}
+                  className="w-full py-3 rounded-xl bg-white/10 border border-white/20 text-sm font-semibold text-white hover:bg-white/15 disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer transition"
+                >
+                  <PhoneCall className="w-4 h-4" />
+                  {resendTimer > 0 ? `No text? We can call you in ${resendTimer}s` : 'Call me with the code'}
+                </button>
 
                 <div className="flex items-center justify-between text-xs font-mono">
                   <button
@@ -894,7 +903,7 @@ function RegisterFlow() {
                 </div>
                 <div className="flex justify-between border-b border-white/10 pb-1">
                   <span className="text-neutral-400">Verification Status:</span>
-                  <span className="font-bold text-emerald-400">Twilio OTP Verified Line</span>
+                  <span className="font-bold text-emerald-400">Mobile verified</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-neutral-400">Privacy Status:</span>

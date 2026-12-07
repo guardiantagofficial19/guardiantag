@@ -1,7 +1,7 @@
 import { getTagByQrIdAsync, normalizeTagId } from './tagService';
 import { toE164, toIndianMobile } from './phone';
 import { isOverLimit, isRateLimited } from './security/rateLimit';
-import { sendSms } from './security/otpStore';
+import { isTwilioConfigured, placeVoiceMessage, sendSms, spellOut } from './twilioApi';
 
 // Shown to bystanders. Twilio's own error text is never passed on: it can contain the owner's or
 // emergency contact's phone number, which must stay private.
@@ -211,9 +211,24 @@ export function buildAlertText(cleanId: string, details: AlertDetails, now: Date
   return parts.join(' ');
 }
 
+// Reasons where the owner may be unable to answer: the emergency contact is phoned instead.
+const CALL_CONTACT_REASONS = ['accident', 'lost_child'];
+
+/** What the alert phone call says. Never includes the bystander's free-text note. Exported for testing. */
+export function buildAlertSpeech(cleanId: string, details: AlertDetails): string {
+  const reason = typeof details.reason === 'string' && Object.hasOwn(ALERT_REASONS, details.reason) ? ALERT_REASONS[details.reason] : '';
+  const callback = toIndianMobile(details.phone);
+  return [
+    `This is an alert from Guardian Tag. Someone scanned safety tag ${spellOut(cleanId)}.`,
+    reason && reason !== 'Other' ? `They reported: ${reason.replace(' / ', ' or ')}.` : '',
+    callback ? `Please call them back on ${spellOut(callback.slice(3))}.` : '',
+    'Details were also sent by text message. Please check your messages, including spam.',
+  ].filter(Boolean).join(' ');
+}
+
 /**
- * SERVER-SIDE: texts a bystander's alert to the owner and the emergency contact.
- * Succeeds only if Twilio accepted at least one message, and says who was texted.
+ * SERVER-SIDE: sends a bystander's alert. Texts the owner and the emergency contact, and phones
+ * one of them, because texts can go unseen. Succeeds only if Twilio accepted at least one.
  */
 export async function triggerEmergencySmsServer(
   qrId: string,
@@ -239,20 +254,27 @@ export async function triggerEmergencySmsServer(
 
   await recordPublicAction(rateLimitKey);
 
-  const twilioReady = Boolean(
-    process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN && (process.env.TWILIO_PHONE_NUMBER || process.env.TWILIO_PROXY_NUMBER)
-  );
-  if (!twilioReady && process.env.NODE_ENV !== 'production') {
-    return { success: true, message: 'Development mode: no SMS was sent.' };
+  if (!isTwilioConfigured() && process.env.NODE_ENV !== 'production') {
+    return { success: true, message: 'Development mode: nothing was sent.' };
   }
 
+  const preferContact = typeof details.reason === 'string' && CALL_CONTACT_REASONS.includes(details.reason);
+  const callTo = preferContact ? contact ?? owner : owner ?? contact;
+  const callWho = callTo === contact && (preferContact || !owner) ? 'the emergency contact' : 'the owner';
   const text = buildAlertText(cleanId, details);
-  const send = (to: string | null) => (to ? sendSms(to, text).catch(() => false) : Promise.resolve(false));
-  const [contactOk, ownerOk] = await Promise.all([send(contact), owner === contact ? Promise.resolve(false) : send(owner)]);
+  const [callOk, contactOk, ownerOk] = await Promise.all([
+    callTo ? placeVoiceMessage(callTo, buildAlertSpeech(cleanId, details)) : false,
+    contact ? sendSms(contact, text) : false,
+    owner && owner !== contact ? sendSms(owner, text) : false,
+  ]);
 
-  if (!contactOk && !ownerOk) return { success: false, error: ALERT_FAILED };
-  const who = contactOk && ownerOk ? 'the owner and their emergency contact' : contactOk ? 'the emergency contact' : 'the owner';
-  return { success: true, message: `We've texted ${who}. If someone is hurt, also call 108.` };
+  if (!callOk && !contactOk && !ownerOk) return { success: false, error: ALERT_FAILED };
+  const texted = contactOk && ownerOk ? 'the owner and their emergency contact' : contactOk ? 'the emergency contact' : ownerOk ? 'the owner' : '';
+  const done = [callOk && `calling ${callWho}`, texted && `texting ${texted}`].filter(Boolean).join(' and ');
+  return {
+    success: true,
+    message: `We're ${done} now. They may not see it straight away, so if someone is hurt, call 112 or 108 as well.`,
+  };
 }
 
 export function triggerMaskedCall(qrId: string) {

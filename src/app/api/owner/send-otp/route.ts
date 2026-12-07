@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getTagRecord, isOwnedStatus, normalizeTagId } from '@/lib/tagService';
-import { issueOtp, sendSms } from '@/lib/security/otpStore';
+import { issueOtp } from '@/lib/security/otpStore';
+import { placeVoiceMessage, sendSms, spellOut } from '@/lib/twilioApi';
 import { maskPhone, toE164, toIndianMobile } from '@/lib/phone';
 import { isRateLimited } from '@/lib/security/rateLimit';
 
@@ -8,6 +9,8 @@ import { isRateLimited } from '@/lib/security/rateLimit';
  * Two modes:
  *  - { qrId }  -> login code, sent only to the owner phone stored for that tag.
  *  - { phone } -> registration code for a new Indian mobile number.
+ * Add { channel: 'call' } to have the code read out in a phone call. A text Twilio refuses
+ * falls back to a call automatically.
  */
 export async function POST(request: Request) {
   try {
@@ -58,17 +61,21 @@ export async function POST(request: Request) {
       );
     }
 
-    let sent = false;
-    try {
-      sent = await sendSms(to, `[GuardianTag] Your verification code is ${issued.code}. Valid for 5 minutes. Do not share it.`);
-    } catch {
-      sent = false;
-    }
-    if (!sent && process.env.NODE_ENV === 'production') {
-      return NextResponse.json({ success: false, error: 'Could not send the SMS right now. Please try again.' }, { status: 502 });
+    const text = `[GuardianTag] Your verification code is ${issued.code}. Valid for 5 minutes. Do not share it.`;
+    const bySms = body?.channel !== 'call' && (await sendSms(to, text));
+    const byCall = !bySms && (await placeVoiceMessage(to, `Hello. Your Guardian Tag code is: ${spellOut(issued.code)}.`));
+
+    if (!bySms && !byCall && process.env.NODE_ENV === 'production') {
+      return NextResponse.json({ success: false, error: 'We could not text or call that number. Please check it and try again.' }, { status: 502 });
     }
 
-    return NextResponse.json({ success: true, message: `6-digit code sent to ${maskPhone(to)}.` });
+    return NextResponse.json({
+      success: true,
+      channel: byCall ? 'call' : 'sms',
+      message: byCall
+        ? `We're calling ${maskPhone(to)} now to read out your code. It may show as an unknown or foreign number.`
+        : `We've texted a 6-digit code to ${maskPhone(to)}. Nothing after a minute? Check spam, or choose "Call me with the code".`,
+    });
   } catch {
     return NextResponse.json({ success: false, error: 'Failed to send verification code.' }, { status: 500 });
   }

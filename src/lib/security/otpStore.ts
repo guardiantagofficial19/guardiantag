@@ -60,25 +60,3 @@ export async function verifyOtp(key: string, code: unknown): Promise<'ok' | 'inv
   }
   return 'invalid';
 }
-
-/** Sends an SMS through Twilio if credentials are configured. Returns false if not sent. */
-export async function sendSms(to: string, body: string): Promise<boolean> {
-  const accountSid = process.env.TWILIO_ACCOUNT_SID;
-  const authToken = process.env.TWILIO_AUTH_TOKEN;
-  const from = process.env.TWILIO_PHONE_NUMBER || process.env.TWILIO_PROXY_NUMBER;
-  if (!accountSid || !authToken || !from) return false;
-  const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${accountSid}/Messages.json`, {
-    method: 'POST',
-    headers: {
-      Authorization: 'Basic ' + Buffer.from(`${accountSid}:${authToken}`).toString('base64'),
-      'Content-Type': 'application/x-www-form-urlencoded',
-    },
-    body: new URLSearchParams({ To: to, From: from, Body: body }).toString(),
-  });
-  if (!res.ok) {
-    // Log the code only: Twilio's message text contains the recipient's number.
-    const body = await res.json().catch(() => null);
-    console.error(`SMS not sent: Twilio error ${body?.code ?? res.status}`);
-  }
-  return res.ok;
-}
