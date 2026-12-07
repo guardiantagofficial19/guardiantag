@@ -35,7 +35,7 @@ export async function POST(request: Request) {
     });
   } catch {
     return NextResponse.json(
-      { success: false, error: 'Failed to initiate masked call.' },
+      { success: false, error: "The call didn't go through. Call 112 now if someone is hurt, or try again." },
       { status: 500 }
     );
   }

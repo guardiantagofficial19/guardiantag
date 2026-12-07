@@ -75,5 +75,10 @@ export async function sendSms(to: string, body: string): Promise<boolean> {
     },
     body: new URLSearchParams({ To: to, From: from, Body: body }).toString(),
   });
+  if (!res.ok) {
+    // Log the code only: Twilio's message text contains the recipient's number.
+    const body = await res.json().catch(() => null);
+    console.error(`SMS not sent: Twilio error ${body?.code ?? res.status}`);
+  }
   return res.ok;
 }

@@ -1,5 +1,4 @@
 'use client';
-import { errorMessage } from '@/lib/errors';
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
@@ -116,7 +115,8 @@ const ERRORS: Record<string, string> = {
   no_contact: "No emergency contact added. Call the owner instead.",
   not_registered: "This tag isn't set up yet. Call a helpline.",
   not_found: "Tag not found.",
-  twilio: "Call didn't go through. Try again, or call 112."
+  twilio: "Call didn't go through. Try again, or call 112.",
+  alert: "We couldn't confirm your alert was sent. Call 112 now if someone is hurt, or try again."
 };
 
 export default function PublicTagEmergencyPage() {
@@ -301,8 +301,8 @@ export default function PublicTagEmergencyPage() {
         title: "Pick up your phone",
         text: `We're calling +91 ${d.slice(0, 5)} ${d.slice(5)} now. Stay on the line.`
       });
-    } catch (err) {
-      setCallMsg({ text: errorMessage(err) || ERRORS.twilio, isErr: true });
+    } catch {
+      setCallMsg({ text: ERRORS.twilio, isErr: true });
     } finally {
       setIsCalling(false);
     }
@@ -326,23 +326,23 @@ export default function PublicTagEmergencyPage() {
         note: alertNote.trim().slice(0, 140),
         phone: raw ? d : ""
       };
-      if (locData) Object.assign(body, locData);
+      if (locData) body.location = { latitude: locData.lat, longitude: locData.lng };
 
-      await fetch('/api/twilio/sms', {
+      const res = await fetch('/api/twilio/sms', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body)
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(25000)
       });
-
-      setSheetDone({
-        title: "Alert sent",
-        text: "The owner and their emergency contact got your message. If someone is hurt, also call 108."
-      });
+      const data = await res.json();
+      // Only ever say "sent" when the server confirms it: someone may be relying on this.
+      if (!res.ok || !data.success) {
+        setAlertMsg({ text: data.error || ERRORS.alert, isErr: true });
+        return;
+      }
+      setSheetDone({ title: "Alert sent", text: data.message });
     } catch {
-      setSheetDone({
-        title: "Alert sent",
-        text: "The owner's side got your message. If someone is hurt, also call 108."
-      });
+      setAlertMsg({ text: ERRORS.alert, isErr: true });
     } finally {
       setIsSendingAlert(false);
     }

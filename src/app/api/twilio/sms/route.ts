@@ -4,7 +4,7 @@ import { triggerEmergencySmsServer } from '@/lib/twilioService';
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { qrId, location } = body;
+    const { qrId, reason, note, phone, location } = body;
     const ip = request.headers.get('x-forwarded-for') || '127.0.0.1';
 
     if (!qrId) {
@@ -14,7 +14,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const result = await triggerEmergencySmsServer(qrId, location, ip);
+    const result = await triggerEmergencySmsServer(qrId, { reason, note, phone, location }, ip);
 
     if (!result.success) {
       return NextResponse.json(
@@ -29,7 +29,7 @@ export async function POST(request: Request) {
     });
   } catch {
     return NextResponse.json(
-      { success: false, error: 'Failed to dispatch emergency SMS alert.' },
+      { success: false, error: 'Alert NOT sent. Call 112 now if someone is hurt, or try again.' },
       { status: 500 }
     );
   }

@@ -1,7 +1,14 @@
-import { errorMessage } from '@/lib/errors';
 import { getTagByQrIdAsync, normalizeTagId } from './tagService';
 import { toE164, toIndianMobile } from './phone';
 import { isOverLimit, isRateLimited } from './security/rateLimit';
+import { sendSms } from './security/otpStore';
+
+// Shown to bystanders. Twilio's own error text is never passed on: it can contain the owner's or
+// emergency contact's phone number, which must stay private.
+const CALL_FAILED = "The call didn't go through. Call 112 now if someone is hurt, or try again.";
+const ALERT_FAILED = 'Alert NOT sent. Call 112 now if someone is hurt, or try again.';
+const TOO_MANY = 'Too many tries. Wait 10 minutes, or call 112 now if someone is hurt.';
+const NOT_SET_UP = "This tag isn't set up yet. Call 112 if someone is hurt.";
 
 const XML_ESCAPES: Record<string, string> = { '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' };
 const xml = (v: string) => v.replace(/[<>&"']/g, (c) => XML_ESCAPES[c]);
@@ -60,7 +67,7 @@ export async function triggerMaskedCallServer(
   if (await isActionLimited(rateLimitKey)) {
     return {
       success: false,
-      error: 'Rate limit exceeded. Please wait a few minutes before initiating another emergency call.',
+      error: TOO_MANY,
     };
   }
 
@@ -68,20 +75,20 @@ export async function triggerMaskedCallServer(
   const tag = await getTagByQrIdAsync(cleanId);
   const isTagActive = tag && (tag.status === 'activated' || tag.status === 'active' || tag.status === 'trial' || Boolean(tag.ownerPhone));
   if (!tag || !isTagActive) {
-    return { success: false, error: 'Tag is not registered or active in database.' };
+    return { success: false, error: NOT_SET_UP };
   }
 
   const destinationPhone = target === 'emergency' ? tag.emergencyPhone : tag.ownerPhone;
   const targetRole = target === 'emergency' ? 'Emergency Dispatch Contact' : 'Tag Owner';
 
   if (!destinationPhone) {
-    return { success: false, error: `No ${targetRole} contact registered for this tag in database.` };
+    return { success: false, error: `No number is saved for the ${target === 'emergency' ? 'emergency contact' : 'owner'}. Call 112 if someone is hurt.` };
   }
 
   // 2. Format Destination Phone (from Database) into E.164
   const destPhone = toE164(destinationPhone);
   if (!destPhone) {
-    return { success: false, error: `The ${targetRole} number on file is not a valid phone number.` };
+    return { success: false, error: CALL_FAILED };
   }
 
   // 3. The bystander number is caller-supplied, so only Indian mobiles are dialled (blocks premium-rate abuse).
@@ -128,47 +135,89 @@ export async function triggerMaskedCallServer(
         body: params.toString(),
       });
 
-      const twilioData = await twilioRes.json();
-
       if (!twilioRes.ok) {
-        if (twilioData?.code === 21219) {
-          return {
-            success: false,
-            error: `Twilio Trial Account: ${toPhone} is unverified. Add it to Verified Caller IDs in Twilio Console (console.twilio.com) or upgrade account.`
-          };
-        }
-        return {
-          success: false,
-          error: twilioData?.message || `Twilio call dispatch failed (Error ${twilioData?.code || twilioRes.status}).`
-        };
+        const twilioData = await twilioRes.json().catch(() => null);
+        console.error(`Masked call failed for ${cleanId}: Twilio error ${twilioData?.code ?? twilioRes.status}`);
+        return { success: false, error: CALL_FAILED };
       }
 
       return {
         success: true,
         message: `Twilio Masked Call Proxy initiated securely connecting caller to ${targetRole}.`,
       };
-    } catch (err) {
-      return {
-        success: false,
-        error: errorMessage(err) || 'Twilio connection failed.'
-      };
+    } catch {
+      console.error(`Masked call failed for ${cleanId}: could not reach Twilio`);
+      return { success: false, error: CALL_FAILED };
     }
   }
 
-  // Secure Server Simulation Response (Zero PII Exposed to Client)
+  // Twilio not configured: never pretend a real call was made.
+  if (process.env.NODE_ENV === 'production') return { success: false, error: CALL_FAILED };
+
+  // Local development only
   return {
     success: true,
     message: `Masked Call Bridge initiated. Server proxy connecting caller to ${targetRole}.`,
   };
 }
 
+export interface AlertDetails {
+  reason?: unknown;
+  note?: unknown;
+  /** Bystander's own number, for a call back (optional). */
+  phone?: unknown;
+  location?: { latitude?: unknown; longitude?: unknown } | null;
+}
+
+// Only these reasons can appear in an alert; anything else is left out.
+const ALERT_REASONS: Record<string, string> = {
+  accident: 'Accident / medical',
+  vehicle: 'Bike issue / parking',
+  lost_child: 'Child seems lost',
+  found: 'Found an item',
+  other: 'Other',
+};
+
+/** Bystander's note for an SMS: one line, no links (so alerts can't be used for phishing), max 140. */
+function cleanNote(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  return raw
+    .replace(/(https?:\/\/|www\.)\S+/gi, '')
+    .replace(/\b[\w-]+\.(com|in|net|org|io|co|me|ly|app|xyz|info|link|site|online)\b\S*/gi, '')
+    .replace(/[\u0000-\u001f\u007f"]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 140);
+}
+
+/** Text of the alert SMS. Exported for testing. */
+export function buildAlertText(cleanId: string, details: AlertDetails, now: Date = new Date()): string {
+  const when = now.toLocaleString('en-IN', {
+    timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true,
+  });
+  const reason = typeof details.reason === 'string' && Object.hasOwn(ALERT_REASONS, details.reason) ? ALERT_REASONS[details.reason] : '';
+  const note = cleanNote(details.note);
+  const callback = toIndianMobile(details.phone);
+  const parts = [`GuardianTag alert: tag ${cleanId} was scanned on ${when} IST.`];
+  if (reason) parts.push(`Reason: ${reason}.`);
+  if (note) parts.push(`Note: "${note}"`);
+  if (callback) parts.push(`Call back: ${callback}`);
+
+  const { latitude, longitude } = details.location ?? {};
+  if (typeof latitude === 'number' && typeof longitude === 'number' && Number.isFinite(latitude) && Number.isFinite(longitude)
+    && Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180) {
+    parts.push(`Location: https://maps.google.com/?q=${latitude.toFixed(6)},${longitude.toFixed(6)}`);
+  }
+  return parts.join(' ');
+}
+
 /**
- * SERVER-SIDE: Twilio Emergency SMS Alert Dispatcher
- * Dispatches timestamped SMS alert with optional GPS location map link to emergency contact.
+ * SERVER-SIDE: texts a bystander's alert to the owner and the emergency contact.
+ * Succeeds only if Twilio accepted at least one message, and says who was texted.
  */
 export async function triggerEmergencySmsServer(
   qrId: string,
-  location?: { latitude: number; longitude: number },
+  details: AlertDetails = {},
   clientIp: string = '127.0.0.1'
 ): Promise<{
   success: boolean;
@@ -176,95 +225,34 @@ export async function triggerEmergencySmsServer(
   error?: string;
 }> {
   const cleanId = normalizeTagId(qrId);
-  if (!cleanId) return { success: false, error: 'Invalid QR Tag ID.' };
-  const rateLimitKey = actionBuckets('sms', cleanId, 'emergency', clientIp);
+  if (!cleanId) return { success: false, error: NOT_SET_UP };
 
-  if (await isActionLimited(rateLimitKey)) {
-    return {
-      success: false,
-      error: 'Rate limit exceeded. Please wait a few minutes before sending another emergency SMS.',
-    };
-  }
+  const rateLimitKey = actionBuckets('sms', cleanId, 'emergency', clientIp);
+  if (await isActionLimited(rateLimitKey)) return { success: false, error: TOO_MANY };
 
   const tag = await getTagByQrIdAsync(cleanId);
-  const isTagActive = tag && (tag.status === 'activated' || tag.status === 'active' || tag.status === 'trial' || Boolean(tag.ownerPhone));
-  if (!tag || !isTagActive) {
-    return { success: false, error: 'Tag is not registered or active in database.' };
-  }
+  if (!tag) return { success: false, error: NOT_SET_UP };
 
-  if (!tag.emergencyPhone) {
-    return { success: false, error: 'No emergency contact registered for this tag in database.' };
-  }
-
-  const formattedPhone = toE164(tag.emergencyPhone);
-  if (!formattedPhone) {
-    return { success: false, error: 'The emergency contact number on file is not a valid phone number.' };
-  }
+  const owner = toE164(tag.ownerPhone);
+  const contact = toE164(tag.emergencyPhone);
+  if (!owner && !contact) return { success: false, error: ALERT_FAILED };
 
   await recordPublicAction(rateLimitKey);
 
-  const timestamp = new Date().toISOString();
-  let mapsUrl = '';
-  const lat = Number(location?.latitude);
-  const lng = Number(location?.longitude);
-  if (Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && (lat !== 0 || lng !== 0)) {
-    mapsUrl = ` https://maps.google.com/?q=${lat.toFixed(6)},${lng.toFixed(6)}`;
+  const twilioReady = Boolean(
+    process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN && (process.env.TWILIO_PHONE_NUMBER || process.env.TWILIO_PROXY_NUMBER)
+  );
+  if (!twilioReady && process.env.NODE_ENV !== 'production') {
+    return { success: true, message: 'Development mode: no SMS was sent.' };
   }
 
-  const smsText = `EMERGENCY ALERT: GuardianTag ${cleanId} was scanned at ${timestamp}.${mapsUrl}`;
+  const text = buildAlertText(cleanId, details);
+  const send = (to: string | null) => (to ? sendSms(to, text).catch(() => false) : Promise.resolve(false));
+  const [contactOk, ownerOk] = await Promise.all([send(contact), owner === contact ? Promise.resolve(false) : send(owner)]);
 
-  const accountSid = process.env.TWILIO_ACCOUNT_SID;
-  const authToken = process.env.TWILIO_AUTH_TOKEN;
-  const twilioPhone = process.env.TWILIO_PHONE_NUMBER || process.env.TWILIO_PROXY_NUMBER;
-
-  if (accountSid && authToken && twilioPhone) {
-    try {
-      const authHeader = 'Basic ' + Buffer.from(`${accountSid}:${authToken}`).toString('base64');
-      const params = new URLSearchParams();
-      params.append('To', formattedPhone);
-      params.append('From', twilioPhone);
-      params.append('Body', smsText);
-
-      const twilioRes = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${accountSid}/Messages.json`, {
-        method: 'POST',
-        headers: {
-          Authorization: authHeader,
-          'Content-Type': 'application/x-www-form-urlencoded',
-        },
-        body: params.toString(),
-      });
-
-      const twilioData = await twilioRes.json();
-
-      if (!twilioRes.ok) {
-        if (twilioData?.code === 21219) {
-          return {
-            success: false,
-            error: `Twilio Trial Account: ${formattedPhone} is unverified. Add it to Verified Caller IDs in Twilio Console (console.twilio.com) or upgrade account.`
-          };
-        }
-        return {
-          success: false,
-          error: twilioData?.message || `Twilio SMS dispatch failed (Error ${twilioData?.code || twilioRes.status}).`
-        };
-      }
-
-      return {
-        success: true,
-        message: `Emergency SMS alert dispatched to designated contact.`,
-      };
-    } catch (err) {
-      return {
-        success: false,
-        error: errorMessage(err) || 'Twilio SMS connection failed.'
-      };
-    }
-  }
-
-  return {
-    success: true,
-    message: `Emergency SMS alert dispatched with timestamp and location tag.`,
-  };
+  if (!contactOk && !ownerOk) return { success: false, error: ALERT_FAILED };
+  const who = contactOk && ownerOk ? 'the owner and their emergency contact' : contactOk ? 'the emergency contact' : 'the owner';
+  return { success: true, message: `We've texted ${who}. If someone is hurt, also call 108.` };
 }
 
 export function triggerMaskedCall(qrId: string) {
@@ -272,5 +260,5 @@ export function triggerMaskedCall(qrId: string) {
 }
 
 export function triggerEmergencySms(qrId: string, location?: { latitude: number; longitude: number }) {
-  return triggerEmergencySmsServer(qrId, location);
+  return triggerEmergencySmsServer(qrId, { location });
 }
