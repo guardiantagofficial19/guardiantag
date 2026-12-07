@@ -9,7 +9,7 @@ import { CONTAINER_CLASS } from '@/components/ui/SectionHeader';
 const facts = [
   { icon: IndianRupee, title: '₹499, one time', text: 'The full Biker Kit. No subscription.' },
   { icon: Truck, title: 'Free delivery', text: 'Across India in 3–5 days.' },
-  { icon: RefreshCcw, title: '7-day replacement', text: 'If a tag is damaged or won’t scan.' },
+  { icon: RefreshCcw, title: '1-year warranty', text: 'If a tag peels or won’t scan.' },
   { icon: Smartphone, title: 'Works with any phone', text: 'iPhone or Android, no app.' },
 ];
 

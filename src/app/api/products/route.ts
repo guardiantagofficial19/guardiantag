@@ -56,7 +56,7 @@ export async function GET() {
         subtitle: r.subtitle || `${r.tag_type} Safety Tag`,
         price: `₹${Math.round(r.price_paise / 100)}`,
         priceNum: Math.round(r.price_paise / 100),
-        comparePriceNum: r.compare_at_price_paise ? Math.round(r.compare_at_price_paise / 100) : Math.round((r.price_paise * 2) / 100),
+        comparePriceNum: r.compare_at_price_paise ? Math.round(r.compare_at_price_paise / 100) : undefined,
         category: r.category || 'Personal Safety Hardware',
         vendor: r.vendor || 'GuardianTag Hardware Labs',
         material: 'Impact PVC + Weather Shield',

@@ -94,7 +94,7 @@ export default function AboutPage() {
                 03. No Yearly Subscription
               </h3>
               <p className="text-neutral-400 leading-relaxed font-sans">
-                Safety hardware shouldn&apos;t be held behind an ongoing subscription. ₹499 is a one-time purchase with free delivery across India, including 7-day replacements if damaged in transit.
+                Safety hardware shouldn&apos;t be held behind an ongoing subscription. ₹499 is a one-time purchase with free delivery across India, and a 1-year warranty.
               </p>
             </div>
 

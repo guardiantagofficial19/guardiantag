@@ -39,9 +39,9 @@ export default function TermsPage() {
           </div>
           <div className="p-5 rounded-2xl bg-white/5 border border-white/10 space-y-2">
             <RefreshCw className="w-5 h-5 text-yellow-400" />
-            <h3 className="text-sm font-bold text-white">7-Day Replacement</h3>
+            <h3 className="text-sm font-bold text-white">1-Year Warranty</h3>
             <p className="text-xs text-neutral-400 leading-relaxed">
-              Immediate replacement for damaged, defective, or misprinted tags upon delivery.
+              Free replacement if a tag fades, peels or stops scanning in normal use.
             </p>
           </div>
           <div className="p-5 rounded-2xl bg-white/5 border border-white/10 space-y-2">
@@ -79,10 +79,10 @@ export default function TermsPage() {
           <section className="space-y-3">
             <h2 className="text-xl sm:text-2xl font-bold text-white">3. Replacement & Return Policy</h2>
             <p>
-              We stand by our product quality. We offer a <strong>7-Day Replacement Guarantee</strong> from the date of delivery:
+              We stand by our product quality. Every kit has a <strong>1-year warranty</strong> from the date of delivery:
             </p>
             <ul className="list-disc pl-6 space-y-2 text-neutral-300">
-              <li>If your tag arrives damaged, bent, has print issues, or fails to scan, notify us within 7 days.</li>
+              <li>It covers tags that arrive damaged or misprinted, and tags that fade, peel or stop scanning in normal use within the year.</li>
               <li>Contact support via email at <a href="mailto:support@guardiantag.in" className="text-white underline">support@guardiantag.in</a> or WhatsApp at <strong className="text-white">+91 80588 00880</strong> with your order number and photos of the tag.</li>
               <li>We will ship a replacement tag kit free of charge.</li>
             </ul>

@@ -89,7 +89,7 @@ export default function Hero() {
 
         {/* Value Micro-Copy */}
         <p className="text-xs font-mono text-neutral-400 font-medium tracking-wider uppercase">
-          Zero Yearly Subscription • 3-5 Days Delivery Across India • 7-Day Replacement
+          No Subscription • Free Delivery in 3-5 Days • 1-Year Warranty
         </p>
 
         {/* Centered 3D GuardianTag Specimen with Perspective Camera Pushback */}

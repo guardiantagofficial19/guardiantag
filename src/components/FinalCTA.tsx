@@ -41,7 +41,7 @@ export default function FinalCTA() {
                 Activate your tag
               </Link>
             </div>
-            <p className="text-xs text-neutral-500">Free delivery across India · 7-day replacement</p>
+            <p className="text-xs text-neutral-500">Free delivery across India · 1-year warranty</p>
           </div>
         </div>
       </div>

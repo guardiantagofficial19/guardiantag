@@ -30,6 +30,10 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   allowedDevOrigins: ["192.168.29.151"],
+  async redirects() {
+    // Custom finishes and etching are no longer offered.
+    return [{ source: "/customize", destination: "/products", permanent: true }];
+  },
   async headers() {
     return [
       {

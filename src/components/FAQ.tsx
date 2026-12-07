@@ -28,9 +28,9 @@ const faqs = [
       'Delivery is free to all serviceable pin codes in India. Orders are packed within 24–48 hours and usually arrive in 3–5 business days by tracked courier.',
   },
   {
-    question: 'What is the replacement policy?',
+    question: 'What does the 1-year warranty cover?',
     answer:
-      'If a tag arrives damaged, has a print defect or doesn’t scan, tell us within 7 days at support@guardiantag.in or on WhatsApp (+91 80588 00880) and we’ll replace it.',
+      'If a tag fades, peels or stops scanning in normal use within a year of delivery, or arrives damaged, send a photo to support@guardiantag.in or WhatsApp (+91 80588 00880). We’ll replace it free.',
   },
   {
     question: 'What if I lose a tag or sell my bike?',
