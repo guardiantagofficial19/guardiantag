@@ -1,124 +1,85 @@
-'use client';
-
 import React from 'react';
 import Link from 'next/link';
-import { ShieldCheck, PhoneCall, Mail, MapPin } from 'lucide-react';
+import Image from 'next/image';
+import { Mail, MessageCircle } from 'lucide-react';
+
+const COLUMNS: { title: string; links: [label: string, href: string][] }[] = [
+  {
+    title: 'Shop',
+    links: [
+      ['Biker Kit', '/products'],
+      ['How it works', '/#how-it-works'],
+      ['Questions', '/#faq'],
+    ],
+  },
+  {
+    title: 'Your tag',
+    links: [
+      ['Activate a tag', '/register'],
+      ['Owner login', '/manage'],
+      ['Found a tag?', '/emergency'],
+    ],
+  },
+  {
+    title: 'Company',
+    links: [
+      ['About us', '/about'],
+      ['Security', '/security'],
+      ['Privacy', '/privacy'],
+      ['Terms', '/terms'],
+    ],
+  },
+];
+
+const LINK = 'inline-block py-1.5 text-[15px] text-neutral-400 transition hover:text-white';
 
 export default function Footer() {
   return (
-    <footer className="bg-black text-white border-t border-white/15 pt-16 pb-12 font-sans">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
-        
-        {/* Top Multi-Column Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-8">
-          
-          {/* Col 1: Brand Info */}
-          <div className="lg:col-span-2 space-y-4">
-            <Link href="/" className="flex items-center space-x-2">
-              <span className="text-2xl font-extrabold text-white tracking-tight font-sans">
-                GuardianTag
-              </span>
+    <footer className="border-t border-white/10 bg-black font-sans text-white">
+      <div className="mx-auto max-w-7xl px-4 pb-10 pt-14 sm:px-6 sm:pt-16 lg:px-8">
+        <div className="grid gap-12 lg:grid-cols-[1.2fr_2fr]">
+          <div className="space-y-5">
+            <Link href="/" className="inline-flex items-center gap-3">
+              <Image src="/gt-logo.png" alt="" width={28} height={30} className="h-7 w-auto brightness-0 invert" />
+              <span className="text-xl font-extrabold tracking-tight">GuardianTag</span>
             </Link>
-
-            <p className="text-xs text-neutral-400 font-normal leading-relaxed max-w-sm">
-              Emergency QR tags for Indian riders. Anyone who finds you can reach your family in one tap, without ever seeing your number.
+            <p className="max-w-sm text-[15px] leading-relaxed text-neutral-400">
+              Emergency QR tags for Indian riders. Anyone who finds you can reach your family in one tap, without seeing your number.
             </p>
-
-            <div className="pt-2 flex items-center gap-2 text-xs font-mono text-neutral-400">
-              <ShieldCheck className="w-4 h-4 text-white shrink-0" />
-              <span>Personal Safety Technology • India</span>
-            </div>
-          </div>
-
-          {/* Col 2: Hardware Products */}
-          <div className="space-y-3 font-mono text-xs">
-            <h4 className="font-extrabold text-white uppercase tracking-wider">HARDWARE TAGS</h4>
-            <ul className="space-y-2 text-neutral-400">
+            <ul className="space-y-1">
               <li>
-                <Link href="/products#gtb" className="hover:text-white transition">
-                  GTB Biker Tag (Helmet & Bike)
-                </Link>
+                <a href="https://wa.me/918058800880" target="_blank" rel="noopener noreferrer" className={`${LINK} !inline-flex items-center gap-3`}>
+                  <MessageCircle className="h-5 w-5 text-yellow-400" aria-hidden="true" />
+                  WhatsApp +91 80588 00880
+                </a>
               </li>
               <li>
-                <Link href="/products#gtk" className="hover:text-white transition">
-                  GTK Kids Tag (Coming Soon)
-                </Link>
-              </li>
-              <li>
-                <Link href="/products#gtt" className="hover:text-white transition">
-                  GTT Traveller Tag (Coming Soon)
-                </Link>
-              </li>
-              <li>
-                <Link href="/products#gtu" className="hover:text-white transition">
-                  GTU Universal Decal (Coming Soon)
-                </Link>
-              </li>
-            </ul>
-          </div>
-
-          {/* Col 3: Customer Platform */}
-          <div className="space-y-3 font-mono text-xs">
-            <h4 className="font-extrabold text-white uppercase tracking-wider">PLATFORM</h4>
-            <ul className="space-y-2 text-neutral-400">
-              <li>
-                <Link href="/register" className="hover:text-white transition">
-                  Activate Tag
-                </Link>
-              </li>
-              <li>
-                <Link href="/manage" className="hover:text-white transition">
-                  Manage My Tag
-                </Link>
-              </li>
-              <li>
-                <Link href="/emergency" className="hover:text-white transition">
-                  Emergency Scanner
-                </Link>
-              </li>
-              <li>
-                <Link href="/about" className="hover:text-white transition">
-                  About GuardianTag
-                </Link>
-              </li>
-            </ul>
-          </div>
-
-          {/* Col 4: Support & Contact */}
-          <div className="space-y-3 font-mono text-xs">
-            <h4 className="font-extrabold text-white uppercase tracking-wider">SUPPORT</h4>
-            <ul className="space-y-2 text-neutral-400">
-              <li className="flex items-center gap-2">
-                <Mail className="w-3.5 h-3.5 text-white shrink-0" />
-                <a href="mailto:support@guardiantag.in" className="hover:text-white transition">
+                <a href="mailto:support@guardiantag.in" className={`${LINK} !inline-flex items-center gap-3`}>
+                  <Mail className="h-5 w-5 text-yellow-400" aria-hidden="true" />
                   support@guardiantag.in
                 </a>
               </li>
-              <li className="flex items-center gap-2">
-                <PhoneCall className="w-3.5 h-3.5 text-white shrink-0" />
-                <a href="https://wa.me/918058800880" target="_blank" rel="noopener noreferrer" className="hover:text-white transition">
-                  WhatsApp Support (+91 80588 00880)
-                </a>
-              </li>
-              <li className="flex items-center gap-2">
-                <MapPin className="w-3.5 h-3.5 text-white shrink-0" />
-                <span>India</span>
-              </li>
             </ul>
           </div>
 
+          <nav aria-label="Footer" className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3">
+            {COLUMNS.map((column) => (
+              <div key={column.title}>
+                <h2 className="mb-2 text-[15px] font-semibold text-white">{column.title}</h2>
+                <ul>
+                  {column.links.map(([label, href]) => (
+                    <li key={href}>
+                      <Link href={href} className={LINK}>{label}</Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </nav>
         </div>
 
-        {/* Bottom Copyright & Legal Links */}
-        <div className="pt-8 border-t border-white/15 flex flex-col sm:flex-row items-center justify-between text-xs font-mono text-neutral-400 gap-4">
-          <p>© {new Date().getFullYear()} GuardianTag. All rights reserved.</p>
-          <div className="flex space-x-6">
-            <Link href="/privacy" className="hover:text-white transition">Privacy Policy</Link>
-            <Link href="/terms" className="hover:text-white transition">Terms of Service</Link>
-            <Link href="/security" className="hover:text-white transition">Security</Link>
-          </div>
-        </div>
-
+        {/* Right padding keeps the text clear of the floating WhatsApp button. */}
+        <p className="mt-12 border-t border-white/10 pr-20 pt-8 text-sm text-neutral-500">© {new Date().getFullYear()} GuardianTag. Made for riders in India.</p>
       </div>
     </footer>
   );

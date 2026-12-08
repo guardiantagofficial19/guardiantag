@@ -14,7 +14,7 @@ export async function POST(request: Request) {
     const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || '127.0.0.1';
 
     if (!cleanId) {
-      return NextResponse.json({ success: false, error: 'A valid QR Tag ID is required.' }, { status: 400 });
+      return NextResponse.json({ success: false, error: 'Enter the tag ID printed under your QR code, like GTB0001.' }, { status: 400 });
     }
 
     // 1. Lockout check
@@ -23,7 +23,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           success: false,
-          error: `Too many failed attempts. Account temporarily locked for ${lockout.remainingMinutes} minute(s).`,
+          error: `Too many wrong tries. Please wait ${lockout.remainingMinutes} minute(s), then try again.`,
           isLocked: true,
           remainingMinutes: lockout.remainingMinutes,
         },
@@ -37,7 +37,7 @@ export async function POST(request: Request) {
         return NextResponse.json(
           {
             success: false,
-            error: 'Too many failed attempts. Account temporarily locked for 5 minutes.',
+            error: 'Too many wrong tries. Please wait 5 minutes, then try again.',
             isLocked: true,
             remainingMinutes: 5,
           },
@@ -45,7 +45,7 @@ export async function POST(request: Request) {
         );
       }
       return NextResponse.json(
-        { success: false, error: customMsg || 'Invalid QR ID, PIN, or OTP code.' },
+        { success: false, error: customMsg || 'Those details don’t match. Please check them and try again.' },
         { status: 401 }
       );
     };
@@ -53,23 +53,23 @@ export async function POST(request: Request) {
     // 2. Look the tag up in the database (never an in-memory copy)
     const tag = await getTagRecord(cleanId);
     if (!tag || !isOwnedStatus(tag.status)) {
-      return await genericAuthError('QR Tag ID is not registered or not activated.');
+      return await genericAuthError('This tag isn’t active yet. Check the ID, or activate it first.');
     }
 
     // 3. Authenticate via OTP or PIN
     if (loginType === 'otp' || otp) {
       const cleanOtp = typeof otp === 'string' ? otp.trim() : '';
       if (!cleanOtp) {
-        return NextResponse.json({ success: false, error: '6-digit OTP code is required.' }, { status: 400 });
+        return NextResponse.json({ success: false, error: 'Enter your 6-digit code.' }, { status: 400 });
       }
       const isDevOtpEnabled = process.env.NODE_ENV !== 'production' && process.env.ENABLE_DEV_OTP === 'true';
       const ok = (isDevOtpEnabled && cleanOtp === '123456') || (await verifyOtp(`login:${cleanId}`, cleanOtp)) === 'ok';
       if (!ok) {
-        return await genericAuthError('Incorrect or expired OTP code. Please request a new OTP.');
+        return await genericAuthError('That code is wrong or has expired. Check it, or ask for a new one.');
       }
     } else {
       if (typeof pin !== 'string' || !pin) {
-        return NextResponse.json({ success: false, error: '4-digit Security PIN is required.' }, { status: 400 });
+        return NextResponse.json({ success: false, error: 'Enter your 4-digit PIN.' }, { status: 400 });
       }
       let pinValid = false;
       if (tag.pinHash && tag.pinSalt) {
@@ -80,13 +80,13 @@ export async function POST(request: Request) {
         pinValid = isDevFallback && pin === '1234';
         if (!pinValid) {
           return NextResponse.json(
-            { success: false, error: 'No PIN is set for this tag yet. Log in with an OTP to your registered mobile, then set a PIN.' },
+            { success: false, error: 'This tag has no PIN yet. Choose “Forgot your PIN?” to log in with a code, then set one.' },
             { status: 401 }
           );
         }
       }
       if (!pinValid) {
-        return await genericAuthError('Invalid Security PIN.');
+        return await genericAuthError('That PIN isn’t right. Please try again.');
       }
     }
 
@@ -121,6 +121,6 @@ export async function POST(request: Request) {
 
     return response;
   } catch {
-    return NextResponse.json({ success: false, error: 'Authentication processing failed.' }, { status: 500 });
+    return NextResponse.json({ success: false, error: 'We couldn’t log you in. Please try again.' }, { status: 500 });
   }
 }

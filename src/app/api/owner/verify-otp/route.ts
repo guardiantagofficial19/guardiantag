@@ -23,7 +23,7 @@ export async function POST(request: Request) {
     const cleanPhone = toIndianMobile(phone);
     if (!cleanPhone || !otp) {
       return NextResponse.json(
-        { success: false, error: 'Mobile number and 6-digit OTP code are required.' },
+        { success: false, error: 'Enter your 6-digit code.' },
         { status: 400 }
       );
     }
@@ -38,11 +38,11 @@ export async function POST(request: Request) {
       return verified(cleanPhone, 'Mobile number verified.');
     }
     const error =
-      result === 'expired' ? 'OTP code has expired. Please request a new OTP.'
-      : result === 'missing' ? 'No active code for this number. Please request a new OTP.'
-      : 'Incorrect OTP code. Please check your SMS and try again.';
+      result === 'expired' ? 'That code has expired. Please ask for a new one.'
+      : result === 'missing' ? 'That code no longer works. Please ask for a new one.'
+      : 'That code isn’t right. Please check it and try again.';
     return NextResponse.json({ success: false, error }, { status: 400 });
   } catch {
-    return NextResponse.json({ success: false, error: 'Failed to verify OTP.' }, { status: 500 });
+    return NextResponse.json({ success: false, error: 'We couldn’t check that code. Please try again.' }, { status: 500 });
   }
 }

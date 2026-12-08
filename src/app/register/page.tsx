@@ -6,8 +6,9 @@ import { useSearchParams } from 'next/navigation';
 import { ArrowLeft, ArrowRight, Check, Eye, EyeOff, Loader2, PhoneCall } from 'lucide-react';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
+import OwnerFields, { EMPTY_DETAILS, phoneProblem } from '@/components/OwnerFields';
 import { FIELD, LABEL, PRIMARY_BUTTON, SECONDARY_BUTTON } from '@/components/ui/fieldStyles';
-import { toE164, toIndianMobile } from '@/lib/phone';
+import { toIndianMobile } from '@/lib/phone';
 
 type Step = 'tag' | 'details' | 'verify' | 'pin' | 'done';
 
@@ -17,8 +18,6 @@ const STEPS: { id: Step; label: string }[] = [
   { id: 'verify', label: 'Verify' },
   { id: 'pin', label: 'PIN' },
 ];
-
-const BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
 
 const HEADINGS: Record<Step, { title: string; text: string }> = {
   tag: { title: 'Activate your tag', text: 'You’ll need your tag, your phone and about two minutes.' },
@@ -43,7 +42,7 @@ function RegisterFlow() {
   const [tagId, setTagId] = useState((searchParams.get('id') || '').trim().toUpperCase());
   const [tagType, setTagType] = useState('GTB');
   const [taken, setTaken] = useState(false);
-  const [details, setDetails] = useState({ ownerName: '', ownerPhone: '', emergencyName: '', emergencyPhone: '', vehicleNo: '', bloodGroup: '', medicalNotes: '' });
+  const [details, setDetails] = useState(EMPTY_DETAILS);
   const [code, setCode] = useState('');
   const [codeNotice, setCodeNotice] = useState('');
   const [wait, setWait] = useState(0);
@@ -78,9 +77,6 @@ function RegisterFlow() {
     }
   };
 
-  const set = (key: keyof typeof details) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
-    setDetails((d) => ({ ...d, [key]: e.target.value }));
-
   const checkTag = (e: React.FormEvent) => {
     e.preventDefault();
     setTaken(false);
@@ -111,11 +107,9 @@ function RegisterFlow() {
 
   const saveDetails = (e: React.FormEvent) => {
     e.preventDefault();
+    const problem = phoneProblem(details);
     const owner = toIndianMobile(details.ownerPhone);
-    const contact = toE164(details.emergencyPhone);
-    if (!owner) return setError('Enter your 10-digit Indian mobile number.');
-    if (!contact) return setError('Enter a valid number for your emergency contact.');
-    if (owner === contact) return setError('Your emergency contact needs a different number from yours. In an accident, you may not be able to answer.');
+    if (problem || !owner) return setError(problem ?? 'Enter your 10-digit Indian mobile number.');
     if (owner === verifiedPhone) return go('pin');
     run(async () => {
       if (await sendCode(owner, 'sms')) {
@@ -232,54 +226,7 @@ function RegisterFlow() {
 
         {step === 'details' && (
           <form onSubmit={saveDetails} className="space-y-8">
-            <fieldset className="space-y-4">
-              <legend className="mb-4 text-lg font-bold">You</legend>
-              <div>
-                <label htmlFor="owner-name" className={LABEL}>Full name</label>
-                <input id="owner-name" value={details.ownerName} onChange={set('ownerName')} required maxLength={100} autoComplete="name" className={FIELD} />
-              </div>
-              <div>
-                <label htmlFor="owner-phone" className={LABEL}>Mobile number</label>
-                <input id="owner-phone" type="tel" inputMode="tel" value={details.ownerPhone} onChange={set('ownerPhone')} required maxLength={17} autoComplete="tel" placeholder="98765 43210" aria-describedby="owner-phone-help" className={FIELD} />
-                <p id="owner-phone-help" className="mt-2 text-sm text-neutral-500">Never shown to anyone who scans your tag.</p>
-              </div>
-            </fieldset>
-
-            <fieldset className="space-y-4 border-t border-white/10 pt-7">
-              <legend className="float-left mb-4 w-full text-lg font-bold">Emergency contact</legend>
-              <div className="clear-both">
-                <label htmlFor="contact-name" className={LABEL}>Their name</label>
-                <input id="contact-name" value={details.emergencyName} onChange={set('emergencyName')} required maxLength={100} autoComplete="off" placeholder="e.g. Priya (sister)" className={FIELD} />
-              </div>
-              <div>
-                <label htmlFor="contact-phone" className={LABEL}>Their mobile number</label>
-                <input id="contact-phone" type="tel" inputMode="tel" value={details.emergencyPhone} onChange={set('emergencyPhone')} required maxLength={17} autoComplete="off" className={FIELD} />
-              </div>
-            </fieldset>
-
-            <fieldset className="space-y-4 border-t border-white/10 pt-7">
-              <legend className="float-left mb-1 w-full text-lg font-bold">
-                For first responders <span className="text-sm font-normal text-neutral-500">(optional)</span>
-              </legend>
-              <p className="clear-both text-sm text-neutral-400">Anyone who scans your tag can see these.</p>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label htmlFor="blood" className={LABEL}>Blood group</label>
-                  <select id="blood" value={details.bloodGroup} onChange={set('bloodGroup')} className={FIELD}>
-                    <option value="">Not sure</option>
-                    {BLOOD_GROUPS.map((b) => <option key={b}>{b}</option>)}
-                  </select>
-                </div>
-                <div>
-                  <label htmlFor="vehicle" className={LABEL}>{tagType === 'GTB' ? 'Bike number' : 'Item'}</label>
-                  <input id="vehicle" value={details.vehicleNo} onChange={set('vehicleNo')} maxLength={60} autoComplete="off" placeholder={tagType === 'GTB' ? 'RJ 14 AB 1234' : ''} className={FIELD} />
-                </div>
-              </div>
-              <div>
-                <label htmlFor="medical" className={LABEL}>Medical notes</label>
-                <textarea id="medical" rows={2} value={details.medicalNotes} onChange={set('medicalNotes')} maxLength={500} placeholder="Allergies, conditions or medicines" className={FIELD} />
-              </div>
-            </fieldset>
+            <OwnerFields details={details} onChange={setDetails} tagType={tagType} />
 
             {errorBox}
             <div className="space-y-3">
@@ -325,7 +272,7 @@ function RegisterFlow() {
               <PhoneCall className="h-5 w-5" />
               {wait > 0 ? `Call me with the code (${wait}s)` : 'Call me with the code'}
             </button>
-            <div className="flex items-center justify-between text-sm">
+            <div className="flex flex-wrap gap-x-6 pr-20 text-sm">
               <button type="button" onClick={() => go('details')} className="cursor-pointer py-2 text-neutral-400 underline hover:text-white">Change number</button>
               <button
                 type="button"
