@@ -1,104 +1,110 @@
+import type { Metadata } from 'next';
 import React from 'react';
+import Link from 'next/link';
+import { Check, X } from 'lucide-react';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
-import { ShieldCheck, PhoneCall, Server, KeyRound } from 'lucide-react';
-import Link from 'next/link';
 
-export const metadata = {
-  title: 'Security Protocol | GuardianTag',
-  description: 'GuardianTag Security Architecture, Number Masking, and Zero-PII Protections.',
+export const metadata: Metadata = {
+  title: 'How we keep you safe | GuardianTag',
+  description: 'What strangers can and can’t see when they scan your tag, and how we protect your details.',
+  alternates: { canonical: '/security' },
 };
+
+// Keep these in step with EmergencyPage (what scanners see) and lib/security (login and alert limits).
+const VISIBLE = ['Your tag ID, like GTB0001', 'Blood group, if you add it', 'Medical notes, if you add them', 'Bike number, if you add it'];
+const HIDDEN = ['Your name', 'Your phone number', 'Your emergency contact’s name and number', 'Your address'];
+
+const LINK = 'font-semibold text-yellow-400 underline';
+
+const SECTIONS: { title: string; body: React.ReactNode }[] = [
+  {
+    title: 'How calls stay private',
+    body: (
+      <>
+        <p>The person helping types in their own number. We ring them first, then connect them to you or your emergency contact. Neither side sees the other’s number.</p>
+        <p>If they send an alert instead, they can choose to add their number and location so your family can call back and find you.</p>
+      </>
+    ),
+  },
+  {
+    title: 'How we stop misuse',
+    body: (
+      <ul className="list-disc space-y-2 pl-5">
+        <li>We limit how many calls and alerts can be made from one tag, so nobody can keep ringing your family.</li>
+        <li>We remove web links from alert notes, so they can’t be used for scams.</li>
+        <li>Anyone who reaches a limit is told to call 112 if someone is hurt.</li>
+      </ul>
+    ),
+  },
+  {
+    title: 'How your login is protected',
+    body: (
+      <ul className="list-disc space-y-2 pl-5">
+        <li>You log in with your tag ID and a 4-digit PIN, or a code sent to your phone.</li>
+        <li>We store your PIN scrambled, not as the number you typed. We’ll never ask you for it.</li>
+        <li>After a few wrong tries, login is locked for a while.</li>
+      </ul>
+    ),
+  },
+  {
+    title: 'If you lose a tag or sell your bike',
+    body: (
+      <>
+        <p><Link href="/manage" className={LINK}>Log in</Link> and choose “Lost it? Pause this tag”. Anyone who scans it will see that it isn’t active, and your medical details are hidden. You can turn it back on any time.</p>
+        <p>All the tags in a kit that share the same ID are paused together. If you’re selling your bike, take the tags off or message us for help.</p>
+      </>
+    ),
+  },
+  {
+    title: 'Found a security problem?',
+    body: <p>Please email <a href="mailto:support@guardiantag.in" className={LINK}>support@guardiantag.in</a> and give us a chance to fix it before you share it publicly.</p>,
+  },
+];
+
+function Seen({ title, items, visible }: { title: string; items: string[]; visible: boolean }) {
+  const Icon = visible ? Check : X;
+  return (
+    <section className="rounded-3xl border border-white/10 bg-white/[0.04] p-6 sm:p-7">
+      <h2 className="text-xl font-bold">{title}</h2>
+      <ul className="mt-5 space-y-3">
+        {items.map((item) => (
+          <li key={item} className="flex gap-3 text-base leading-snug text-neutral-200">
+            <Icon aria-hidden="true" className={`mt-0.5 h-5 w-5 shrink-0 ${visible ? 'text-emerald-400' : 'text-red-400'}`} />
+            {item}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
 
 export default function SecurityPage() {
   return (
-    <div className="min-h-screen bg-black text-white font-sans selection:bg-white selection:text-black flex flex-col justify-between">
+    <div className="min-h-screen bg-black font-sans text-white selection:bg-yellow-400 selection:text-black">
       <Navbar />
 
-      <main className="flex-1 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-32 sm:py-40 space-y-12">
-        {/* Header */}
-        <div className="space-y-4 border-b border-white/15 pb-8">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 border border-white/20 text-xs font-mono font-bold text-white uppercase tracking-wider">
-            <ShieldCheck className="w-4 h-4 text-emerald-400" />
-            ZERO-PII SECURITY ARCHITECTURE
-          </div>
-          <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight text-white">
-            Security Protocol
-          </h1>
-          <p className="text-neutral-400 text-sm font-mono">
-            How GuardianTag protects riders and personal identities.
-          </p>
+      <main className="mx-auto max-w-3xl px-4 pb-20 pt-32 sm:px-6 sm:pb-28 sm:pt-44">
+        <h1 className="text-balance text-4xl font-extrabold leading-[1.05] tracking-tight sm:text-6xl">Easy to reach. Hard to misuse.</h1>
+        <p className="mt-5 text-lg leading-relaxed text-neutral-400 sm:text-xl">Anyone can scan your tag, so here’s exactly what they see and how we protect the rest.</p>
+
+        <div className="mt-12 grid gap-4 sm:grid-cols-2">
+          <Seen title="They can see" items={VISIBLE} visible />
+          <Seen title="They can’t see" items={HIDDEN} visible={false} />
         </div>
 
-        {/* Security Pillars */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className="p-5 rounded-2xl bg-white/5 border border-white/10 space-y-2">
-            <PhoneCall className="w-5 h-5 text-emerald-400" />
-            <h3 className="text-sm font-bold text-white">Masked Phone Proxy</h3>
-            <p className="text-xs text-neutral-400 leading-relaxed">
-              Bystanders never see your personal phone number. Calls route through secure masked voice relays.
-            </p>
-          </div>
-          <div className="p-5 rounded-2xl bg-white/5 border border-white/10 space-y-2">
-            <Server className="w-5 h-5 text-emerald-400" />
-            <h3 className="text-sm font-bold text-white">Encrypted Backend</h3>
-            <p className="text-xs text-neutral-400 leading-relaxed">
-              Data is stored in isolated PostgreSQL clusters with TLS 1.3 encryption in transit and AES encryption at rest.
-            </p>
-          </div>
-          <div className="p-5 rounded-2xl bg-white/5 border border-white/10 space-y-2">
-            <KeyRound className="w-5 h-5 text-emerald-400" />
-            <h3 className="text-sm font-bold text-white">PIN &amp; Lost Tag Control</h3>
-            <p className="text-xs text-neutral-400 leading-relaxed">
-              Owner-controlled dashboard allows instant tag deactivation if gear or motorcycle is lost.
-            </p>
-          </div>
+        <div className="mt-14 divide-y divide-white/10 border-t border-white/10">
+          {SECTIONS.map((s) => (
+            <section key={s.title} className="space-y-4 py-9">
+              <h2 className="text-2xl font-bold tracking-tight">{s.title}</h2>
+              <div className="space-y-4 text-base leading-relaxed text-neutral-300 sm:text-lg">{s.body}</div>
+            </section>
+          ))}
         </div>
 
-        {/* Technical Explanations */}
-        <div className="space-y-10 text-neutral-300 text-sm sm:text-base leading-relaxed font-sans">
-          
-          <section className="space-y-3">
-            <h2 className="text-xl sm:text-2xl font-bold text-white">1. Zero Public PII Guarantee</h2>
-            <p>
-              Traditional luggage tags and bike stickers write the owner&apos;s phone number, name, and home address in plain text on the product. Anyone walking past in a parking lot or fuel station can photograph your personal contact info.
-            </p>
-            <p>
-              GuardianTag eliminates this risk. Only an anonymous alphanumeric ID (e.g. <code>GTB0001</code>) and an optical QR pattern appear on the hardware. Scanners access an emergency interface that conceals your real 10-digit number.
-            </p>
-          </section>
-
-          <section className="space-y-3">
-            <h2 className="text-xl sm:text-2xl font-bold text-white">2. Rate Limiting & Abuse Prevention</h2>
-            <p>
-              To protect owners from spam or harassment, the emergency contact endpoint employs intelligent rate limiting:
-            </p>
-            <ul className="list-disc pl-6 space-y-2 text-neutral-300">
-              <li>Scanners must input their own 10-digit Indian mobile number to trigger an automated connection.</li>
-              <li>Calls are rate-limited to prevent automated robocalling abuse.</li>
-              <li>Suspicious patterns automatically prompt callers to use direct national helplines (112 / 108).</li>
-            </ul>
-          </section>
-
-          <section className="space-y-3">
-            <h2 className="text-xl sm:text-2xl font-bold text-white">3. Lost Tag Protocol & Instant Deactivation</h2>
-            <p>
-              If you lose a helmet, sell your bike, or misplace a keychain tag, you can deactivate it immediately:
-            </p>
-            <ol className="list-decimal pl-6 space-y-2 text-neutral-300">
-              <li>Log in to your dashboard at <Link href="/manage" className="text-white underline">guardiantag.in/manage</Link> using your registered phone number.</li>
-              <li>Locate your tag ID and toggle its status to &ldquo;Deactivated&rdquo;.</li>
-              <li>Once deactivated, scanning the tag will no longer trigger phone relays to your emergency contact.</li>
-            </ol>
-          </section>
-
-          <section className="space-y-3">
-            <h2 className="text-xl sm:text-2xl font-bold text-white">4. Reporting Vulnerabilities</h2>
-            <p>
-              We take security seriously. If you identify a potential security vulnerability, please disclose it responsibly to <a href="mailto:support@guardiantag.in" className="text-white underline">support@guardiantag.in</a>. We respond to all security inquiries within 24 hours.
-            </p>
-          </section>
-
-        </div>
+        <p className="border-t border-white/10 pt-8 text-base text-neutral-400">
+          See also our <Link href="/privacy" className={LINK}>privacy policy</Link>.
+        </p>
       </main>
 
       <Footer />
