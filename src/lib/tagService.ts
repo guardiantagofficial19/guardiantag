@@ -1,6 +1,7 @@
 import { hashPin } from './security/pinHash';
 import { TagType, TagStatus } from './types';
 import { sql } from '@/lib/db';
+import { toE164 } from '@/lib/phone';
 
 /*
  * Tag + owner data lives in Neon:
@@ -305,6 +306,9 @@ export async function getPublicTagInfo(rawQrId: string): Promise<{
     qrId: string;
     tagType: string;
     status: string;
+    /** Whether there's a number we can call. The numbers themselves are never public. */
+    hasOwner: boolean;
+    hasContact: boolean;
     vehicleNo?: string;
     bloodGroup?: string;
     medicalNotes?: string;
@@ -314,13 +318,15 @@ export async function getPublicTagInfo(rawQrId: string): Promise<{
   if (!qrId) return { found: false };
   const row = await getActiveOwnerRow(qrId);
   if (!row) return { found: false };
-  const { extraCol } = ownerTableFor(qrId);
+  const { phoneCol, extraCol } = ownerTableFor(qrId);
   return {
     found: true,
     tag: {
       qrId,
       tagType: qrId.slice(0, 3),
       status: 'activated',
+      hasOwner: toE164(s(row[phoneCol])) !== null,
+      hasContact: toE164(s(row.emergency_contact_phone)) !== null,
       vehicleNo: extraCol ? s(row[extraCol]) : undefined,
       bloodGroup: s(row.blood_group),
       medicalNotes: s(row.medical_notes),

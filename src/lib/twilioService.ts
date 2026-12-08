@@ -10,6 +10,9 @@ const ALERT_FAILED = 'Alert NOT sent. Call 112 now if someone is hurt, or try ag
 const TOO_MANY = 'Too many tries. Wait 10 minutes, or call 112 now if someone is hurt.';
 const NOT_SET_UP = "This tag isn't set up yet. Call 112 if someone is hurt.";
 
+/** Why a call or alert failed, so the page can explain it in the reader's language. */
+export type ActionErrorCode = 'bad_phone' | 'rate_limited' | 'not_set_up' | 'no_number' | 'call' | 'alert';
+
 const XML_ESCAPES: Record<string, string> = { '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' };
 const xml = (v: string) => v.replace(/[<>&"']/g, (c) => XML_ESCAPES[c]);
 
@@ -59,15 +62,17 @@ export async function triggerMaskedCallServer(
   success: boolean;
   message?: string;
   error?: string;
+  code?: ActionErrorCode;
 }> {
   const cleanId = normalizeTagId(qrId);
-  if (!cleanId) return { success: false, error: 'Invalid QR Tag ID.' };
+  if (!cleanId) return { success: false, error: 'Invalid QR Tag ID.', code: 'not_set_up' };
   const rateLimitKey = actionBuckets('call', cleanId, target, clientIp);
 
   if (await isActionLimited(rateLimitKey)) {
     return {
       success: false,
       error: TOO_MANY,
+      code: 'rate_limited',
     };
   }
 
@@ -75,20 +80,20 @@ export async function triggerMaskedCallServer(
   const tag = await getTagByQrIdAsync(cleanId);
   const isTagActive = tag && (tag.status === 'activated' || tag.status === 'active' || tag.status === 'trial' || Boolean(tag.ownerPhone));
   if (!tag || !isTagActive) {
-    return { success: false, error: NOT_SET_UP };
+    return { success: false, error: NOT_SET_UP, code: 'not_set_up' };
   }
 
   const destinationPhone = target === 'emergency' ? tag.emergencyPhone : tag.ownerPhone;
   const targetRole = target === 'emergency' ? 'Emergency Dispatch Contact' : 'Tag Owner';
 
   if (!destinationPhone) {
-    return { success: false, error: `No number is saved for the ${target === 'emergency' ? 'emergency contact' : 'owner'}. Call 112 if someone is hurt.` };
+    return { success: false, error: `No number is saved for the ${target === 'emergency' ? 'emergency contact' : 'owner'}. Call 112 if someone is hurt.`, code: 'no_number' };
   }
 
   // 2. Format Destination Phone (from Database) into E.164
   const destPhone = toE164(destinationPhone);
   if (!destPhone) {
-    return { success: false, error: CALL_FAILED };
+    return { success: false, error: CALL_FAILED, code: 'call' };
   }
 
   // 3. The bystander number is caller-supplied, so only Indian mobiles are dialled (blocks premium-rate abuse).
@@ -96,7 +101,7 @@ export async function triggerMaskedCallServer(
   if (callerPhone && callerPhone.trim()) {
     const valid = toIndianMobile(callerPhone);
     if (!valid) {
-      return { success: false, error: 'Enter a valid 10-digit Indian mobile number to be connected.' };
+      return { success: false, error: 'Enter a valid 10-digit Indian mobile number to be connected.', code: 'bad_phone' };
     }
     bystanderPhone = valid;
   }
@@ -138,7 +143,7 @@ export async function triggerMaskedCallServer(
       if (!twilioRes.ok) {
         const twilioData = await twilioRes.json().catch(() => null);
         console.error(`Masked call failed for ${cleanId}: Twilio error ${twilioData?.code ?? twilioRes.status}`);
-        return { success: false, error: CALL_FAILED };
+        return { success: false, error: CALL_FAILED, code: 'call' };
       }
 
       return {
@@ -147,12 +152,12 @@ export async function triggerMaskedCallServer(
       };
     } catch {
       console.error(`Masked call failed for ${cleanId}: could not reach Twilio`);
-      return { success: false, error: CALL_FAILED };
+      return { success: false, error: CALL_FAILED, code: 'call' };
     }
   }
 
   // Twilio not configured: never pretend a real call was made.
-  if (process.env.NODE_ENV === 'production') return { success: false, error: CALL_FAILED };
+  if (process.env.NODE_ENV === 'production') return { success: false, error: CALL_FAILED, code: 'call' };
 
   // Local development only
   return {
@@ -238,19 +243,20 @@ export async function triggerEmergencySmsServer(
   success: boolean;
   message?: string;
   error?: string;
+  code?: ActionErrorCode;
 }> {
   const cleanId = normalizeTagId(qrId);
-  if (!cleanId) return { success: false, error: NOT_SET_UP };
+  if (!cleanId) return { success: false, error: NOT_SET_UP, code: 'not_set_up' };
 
   const rateLimitKey = actionBuckets('sms', cleanId, 'emergency', clientIp);
-  if (await isActionLimited(rateLimitKey)) return { success: false, error: TOO_MANY };
+  if (await isActionLimited(rateLimitKey)) return { success: false, error: TOO_MANY, code: 'rate_limited' };
 
   const tag = await getTagByQrIdAsync(cleanId);
-  if (!tag) return { success: false, error: NOT_SET_UP };
+  if (!tag) return { success: false, error: NOT_SET_UP, code: 'not_set_up' };
 
   const owner = toE164(tag.ownerPhone);
   const contact = toE164(tag.emergencyPhone);
-  if (!owner && !contact) return { success: false, error: ALERT_FAILED };
+  if (!owner && !contact) return { success: false, error: ALERT_FAILED, code: 'alert' };
 
   await recordPublicAction(rateLimitKey);
 
@@ -268,7 +274,7 @@ export async function triggerEmergencySmsServer(
     owner && owner !== contact ? sendSms(owner, text) : false,
   ]);
 
-  if (!callOk && !contactOk && !ownerOk) return { success: false, error: ALERT_FAILED };
+  if (!callOk && !contactOk && !ownerOk) return { success: false, error: ALERT_FAILED, code: 'alert' };
   const texted = contactOk && ownerOk ? 'the owner and their emergency contact' : contactOk ? 'the emergency contact' : ownerOk ? 'the owner' : '';
   const done = [callOk && `calling ${callWho}`, texted && `texting ${texted}`].filter(Boolean).join(' and ');
   return {

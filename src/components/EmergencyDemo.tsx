@@ -8,10 +8,10 @@ import ScanningBeam from '@/components/cinematic/ScanningBeam';
 import SectionHeader, { CONTAINER_CLASS, SECTION_CLASS } from '@/components/ui/SectionHeader';
 
 const HELPLINES: [string, string][] = [
-  ['National emergency', '112'],
   ['Highway helpline', '1033'],
   ['Ambulance', '108'],
   ['Police', '100'],
+  ['Fire', '101'],
 ];
 
 export default function EmergencyDemo() {
@@ -82,13 +82,17 @@ export default function EmergencyDemo() {
                 </div>
 
                 <div className="space-y-3">
-                  <div className="w-full py-4 rounded-2xl bg-white text-black font-bold text-sm flex items-center justify-center gap-3">
+                  <div className="w-full py-4 rounded-2xl bg-red-600 text-white font-bold text-base flex items-center justify-center gap-3">
+                    <PhoneCall className="w-5 h-5" />
+                    Call 112
+                  </div>
+                  <div className="w-full py-4 rounded-2xl bg-yellow-400 text-black font-bold text-sm flex items-center justify-center gap-3">
                     <PhoneCall className="w-5 h-5" />
                     Call emergency contact
                   </div>
                   <div className="w-full py-3.5 rounded-2xl bg-white/10 text-white border border-white/15 font-semibold text-sm flex items-center justify-center gap-2">
                     <MapPin className="w-4 h-4" />
-                    Share location with family
+                    Send my location
                   </div>
                 </div>
 
@@ -100,7 +104,7 @@ export default function EmergencyDemo() {
                 </div>
 
                 <div className="pt-4 border-t border-white/10 space-y-2 text-left">
-                  <p className="text-xs text-neutral-500">Helplines in India</p>
+                  <p className="text-xs text-neutral-500">Other helplines</p>
                   <div className="grid grid-cols-2 gap-2 text-xs">
                     {HELPLINES.map(([label, num]) => (
                       <div key={num} className="p-2.5 rounded-xl bg-white/5 border border-white/10 text-neutral-300 flex justify-between">

@@ -1,9 +1,14 @@
 'use client';
 
 import React from 'react';
+import { usePathname } from 'next/navigation';
 import { soundEngine } from '@/lib/soundEngine';
 
 export default function WhatsAppWidget() {
+  const pathname = usePathname();
+  // Someone helping at an accident should never end up in our sales chat.
+  if (/^\/(tag|emergency|scan)(\/|$)/.test(pathname)) return null;
+
   const phoneNumber = '918058800880';
   const message = encodeURIComponent('Hello GuardianTag, I have an inquiry regarding GuardianTag safety products.');
   const whatsappUrl = `https://wa.me/${phoneNumber}?text=${message}`;
